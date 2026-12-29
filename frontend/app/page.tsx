@@ -1,33 +1,43 @@
-import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { getHospitals } from "@/lib/api";
-import { HospitalForm } from "./components/hospital-form";
+import { get, type Hospital } from "@/lib/api";
+import { getMe } from "@/lib/session";
+import { Header } from "./components/header";
+import { AdminForm, HospitalForm } from "./components/hospital-form";
 
-async function HospitalList() {
-  const hospitals = await getHospitals();
-  if (hospitals.length === 0) return <p>No hospitals yet. Add the first one below.</p>;
+// The platform owner manages hospitals. Hospital staff go to their patients.
+async function Home() {
+  const me = await getMe();
+  if (me.role !== "PlatformOwner") redirect("/patients");
+  const hospitals = await get<Hospital[]>("/hospitals");
 
   return (
-    <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
-      {hospitals.map((hospital) => (
-        <li key={hospital.id}>
-          <Link href={`/hospitals/${hospital.id}/patients`} className="block py-3 underline">
-            {hospital.name}
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <>
+      <Header me={me} />
+      <h1 className="text-2xl font-semibold">Hospitals</h1>
+      {hospitals.length === 0 ? (
+        <p>No hospitals yet. Add the first one below.</p>
+      ) : (
+        <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          {hospitals.map((hospital) => (
+            <li key={hospital.id} className="space-y-1 py-3">
+              <p className="font-medium">{hospital.name}</p>
+              <AdminForm hospitalId={hospital.id} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <HospitalForm />
+    </>
   );
 }
 
-export default function Home() {
+export default function Page() {
   return (
     <main className="mx-auto w-full max-w-3xl space-y-8 p-6">
-      <h1 className="text-2xl font-semibold">Hospitals</h1>
-      <Suspense fallback={<p>Loading hospitals...</p>}>
-        <HospitalList />
+      <Suspense fallback={<p>Loading...</p>}>
+        <Home />
       </Suspense>
-      <HospitalForm />
     </main>
   );
 }

@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Security.Claims;
+using Hospital.Api.Auth;
 using Hospital.Domain;
 using Hospital.Infrastructure;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -18,17 +20,16 @@ public record PatientResponse(
 
 public static class PatientEndpoints
 {
-    // Every query is scoped by hospitalId. This is not access control: that needs login.
+    // Every query is scoped to the signed-in user's hospital.
     public static void MapPatientEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/hospitals/{hospitalId:guid}/patients").WithTags("Patients");
+        var group = app.MapGroup("/patients").WithTags("Patients")
+            .RequireAuthorization(policy => policy.RequireRole(Roles.Staff));
 
-        group.MapGet("/", async Task<Results<Ok<List<PatientResponse>>, NotFound>> (
-            Guid hospitalId, HospitalDbContext db, CancellationToken ct) =>
+        group.MapGet("/", async Task<Ok<List<PatientResponse>>> (
+            ClaimsPrincipal user, HospitalDbContext db, CancellationToken ct) =>
         {
-            if (!await db.Hospitals.AnyAsync(h => h.Id == hospitalId, ct))
-                return TypedResults.NotFound();
-
+            var hospitalId = user.HospitalId();
             var patients = await db.Patients
                 .Where(p => p.HospitalId == hospitalId)
                 .OrderBy(p => p.LastName).ThenBy(p => p.FirstName)
@@ -38,8 +39,9 @@ public static class PatientEndpoints
         });
 
         group.MapGet("/{patientId:guid}", async Task<Results<Ok<PatientResponse>, NotFound>> (
-            Guid hospitalId, Guid patientId, HospitalDbContext db, CancellationToken ct) =>
+            Guid patientId, ClaimsPrincipal user, HospitalDbContext db, CancellationToken ct) =>
         {
+            var hospitalId = user.HospitalId();
             var patient = await db.Patients
                 .Where(p => p.HospitalId == hospitalId && p.Id == patientId)
                 .Select(p => new PatientResponse(p.Id, p.FirstName, p.LastName, p.DateOfBirth, p.Gender, p.Phone))
@@ -47,8 +49,8 @@ public static class PatientEndpoints
             return patient is null ? TypedResults.NotFound() : TypedResults.Ok(patient);
         });
 
-        group.MapPost("/", async Task<Results<Created<PatientResponse>, NotFound, ValidationProblem>> (
-            Guid hospitalId, CreatePatientRequest request, HospitalDbContext db, CancellationToken ct) =>
+        group.MapPost("/", async Task<Results<Created<PatientResponse>, ValidationProblem>> (
+            CreatePatientRequest request, ClaimsPrincipal user, HospitalDbContext db, CancellationToken ct) =>
         {
             var dateOfBirth = request.DateOfBirth!.Value;
             if (dateOfBirth > DateOnly.FromDateTime(DateTime.Today))
@@ -57,9 +59,7 @@ public static class PatientEndpoints
                     [nameof(request.DateOfBirth)] = ["Date of birth cannot be in the future."]
                 });
 
-            if (!await db.Hospitals.AnyAsync(h => h.Id == hospitalId, ct))
-                return TypedResults.NotFound();
-
+            var hospitalId = user.HospitalId();
             var patient = new Patient
             {
                 HospitalId = hospitalId,
@@ -73,9 +73,9 @@ public static class PatientEndpoints
             await db.SaveChangesAsync(ct);
 
             return TypedResults.Created(
-                $"/hospitals/{hospitalId}/patients/{patient.Id}",
+                $"/patients/{patient.Id}",
                 new PatientResponse(patient.Id, patient.FirstName, patient.LastName,
                     patient.DateOfBirth, patient.Gender, patient.Phone));
-        });
+        }).RequireAuthorization(policy => policy.RequireRole(Roles.Receptionist));
     }
 }

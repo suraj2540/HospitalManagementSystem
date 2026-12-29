@@ -1,20 +1,37 @@
 @host = http://localhost:5214
-@hospitalId = paste-hospital-id-here
+@token = paste-accessToken-here
 
-### Add a hospital
-POST {{host}}/hospitals
+### Sign in
+POST {{host}}/auth/login
 Content-Type: application/json
 
-{ "name": "Test Hospital" }
+{ "email": "you@example.com", "password": "your-password" }
 
-### List hospitals
-GET {{host}}/hospitals
+### Who am I
+GET {{host}}/auth/me
+Authorization: Bearer {{token}}
 
-### Register a patient
-POST {{host}}/hospitals/{{hospitalId}}/patients
+### Add a hospital and its admin (platform owner)
+POST {{host}}/hospitals
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Test Hospital", "adminEmail": "admin@test.example", "adminPassword": "Choose-a-password1" }
+
+### Add a staff member (admin)
+POST {{host}}/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "email": "reception@test.example", "password": "Choose-a-password1", "role": "Receptionist" }
+
+### Register a patient (receptionist)
+POST {{host}}/patients
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "firstName": "Test", "lastName": "Patient", "dateOfBirth": "1990-05-20", "gender": "Female", "phone": "0000000000" }
 
-### List patients
-GET {{host}}/hospitals/{{hospitalId}}/patients
+### List patients (hospital staff)
+GET {{host}}/patients
+Authorization: Bearer {{token}}

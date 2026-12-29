@@ -1,23 +1,22 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Header } from "@/app/components/header";
 import { button } from "@/app/components/styles";
-import { getHospitals, getPatients, isId } from "@/lib/api";
+import { get, type Patient } from "@/lib/api";
+import { requireRole } from "@/lib/session";
 
-async function Patients({ params }: Pick<PageProps<"/hospitals/[hospitalId]/patients">, "params">) {
-  const { hospitalId } = await params;
-  if (!isId(hospitalId)) notFound();
-  const hospital = (await getHospitals()).find((h) => h.id === hospitalId);
-  if (!hospital) notFound();
-  const patients = await getPatients(hospitalId);
+async function Patients() {
+  const me = await requireRole("Admin", "Doctor", "Receptionist");
+  const patients = await get<Patient[]>("/patients");
 
   return (
     <>
+      <Header me={me} />
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold">{hospital.name}: patients</h1>
-        <Link href={`/hospitals/${hospitalId}/patients/new`} className={button}>
-          Register patient
-        </Link>
+        <h1 className="text-2xl font-semibold">{me.hospitalName}: patients</h1>
+        {me.role === "Receptionist" && (
+          <Link href="/patients/new" className={button}>Register patient</Link>
+        )}
       </div>
       {patients.length === 0 ? (
         <p>No patients registered yet.</p>
@@ -48,12 +47,11 @@ async function Patients({ params }: Pick<PageProps<"/hospitals/[hospitalId]/pati
   );
 }
 
-export default function Page({ params }: PageProps<"/hospitals/[hospitalId]/patients">) {
+export default function Page() {
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 p-6">
-      <Link href="/" className="underline">All hospitals</Link>
       <Suspense fallback={<p>Loading patients...</p>}>
-        <Patients params={params} />
+        <Patients />
       </Suspense>
     </main>
   );

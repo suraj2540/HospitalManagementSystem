@@ -11,8 +11,8 @@ const fields = [
   { name: "phone", label: "Phone", type: "tel", maxLength: 20 },
 ];
 
-export function PatientForm({ hospitalId }: { hospitalId: string }) {
-  const [state, action, pending] = useActionState(createPatient.bind(null, hospitalId), {});
+export function PatientForm() {
+  const [state, action, pending] = useActionState(createPatient, {});
 
   return (
     <form action={action} className="space-y-4">

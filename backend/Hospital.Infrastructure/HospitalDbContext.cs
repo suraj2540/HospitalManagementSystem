@@ -1,15 +1,26 @@
 using Hospital.Domain;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Hospital.Infrastructure;
 
-public class HospitalDbContext(DbContextOptions<HospitalDbContext> options) : DbContext(options)
+public class HospitalDbContext(DbContextOptions<HospitalDbContext> options)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<HospitalOrganization> Hospitals => Set<HospitalOrganization>();
     public DbSet<Patient> Patients => Set<Patient>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<AppUser>()
+            .HasOne<HospitalOrganization>()
+            .WithMany()
+            .HasForeignKey(u => u.HospitalId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<HospitalOrganization>(hospital =>
         {
             hospital.ToTable("Hospitals");
