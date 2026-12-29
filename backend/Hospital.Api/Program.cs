@@ -1,3 +1,4 @@
+using Hospital.Api;
 using Hospital.Api.Auth;
 using Hospital.Api.Endpoints;
 using Hospital.Infrastructure;
@@ -32,5 +33,11 @@ app.MapUserEndpoints();
 app.MapPatientEndpoints();
 
 await app.SeedAuthAsync();
+
+if (args.Contains("--seed-demo"))
+{
+    await app.SeedDemoAsync();
+    return;
+}
 
 app.Run();
